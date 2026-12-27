@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f12">
+<meta name="description" content="Nimba Nemotron — chat avec les modèles d'IA ouverts NVIDIA Nemotron (Ultra, Super VL, Lightning, Nano Omni) via une clé gratuite OpenRouter ou NVIDIA NIM.">
+<title>Nimba Nemotron — Chat IA NVIDIA</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f12'/%3E%3Cpath d='M16 48V16h7l18 21V16h7v32h-7L23 27v21z' fill='%2376b900'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0b0f12; --bg2:#0f1419; --panel:#141b21; --panel2:#1a232b; --line:#233039; --line2:#2d3f4b;
+  --txt:#e8eef2; --muted:#8da2b0; --green:#76b900; --green2:#a4e32a; --danger:#ff7676; --warn:#ffc857;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(1100px 520px at 85% -10%,rgba(118,185,0,.11),transparent 60%),var(--bg);color:var(--txt);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none !important}
+
+#app{display:flex;height:100dvh;overflow:hidden}
+
+/* ---------- Sidebar ---------- */
+#sidebar{width:284px;flex:0 0 284px;background:var(--bg2);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 12px 10px;gap:12px;z-index:30}
+.brand{display:flex;align-items:center;gap:10px;padding:2px}
+.logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--green),#3c7a00);display:grid;place-items:center;font-weight:900;font-size:20px;color:#06110a;flex:0 0 36px;letter-spacing:0}
+.brand h1{font-size:13.5px;margin:0;letter-spacing:.1em;font-weight:800}
+.brand span{display:block;font-size:11px;color:var(--muted);letter-spacing:.02em}
+.newchat{display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,var(--green),#5f9c00);color:#06110a;font-weight:800;border:0;border-radius:12px;padding:11px 12px;font-size:14px}
+.newchat:hover{filter:brightness(1.08)}
+.conv-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:4px;min-height:0}
+.conv-empty{color:var(--muted);font-size:12.5px;padding:8px 6px}
+.conv{display:flex;align-items:center;gap:6px;padding:8px 8px 8px 11px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--txt);text-align:left;width:100%;font-size:13.5px}
+.conv:hover{background:var(--panel)}
+.conv.active{background:var(--panel2);border-color:var(--line)}
+.conv .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv .x{opacity:.35;border:0;background:transparent;color:var(--muted);padding:2px 6px;border-radius:6px;font-size:13px;line-height:1}
+.conv:hover .x{opacity:1}
+.conv .x:hover{background:#2a3640;color:var(--danger)}
+.side-foot{font-size:11.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;line-height:1.45}
+.side-foot b{color:#b9cbd6;font-weight:600}
+
+/* ---------- Main ---------- */
+main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.topbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:rgba(11,15,18,.72);backdrop-filter:blur(8px)}
+#btnMenu{display:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;width:38px;height:38px;font-size:17px;flex:0 0 38px}
+.topbrand{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.topbrand .logo{width:32px;height:32px;flex:0 0 32px;font-size:17px;border-radius:9px}
+.topbrand h1{font-size:13px;margin:0;letter-spacing:.1em;font-weight:800;white-space:nowrap}
+.modelchip{display:inline-flex;align-items:center;gap:6px;margin-top:1px;background:transparent;border:0;padding:0;font-size:11.5px;color:var(--muted);max-width:100%;text-align:left}
+.modelchip:hover{color:var(--green2)}
+.modelchip .dot{width:7px;height:7px;border-radius:50%;background:var(--green);flex:0 0 7px}
+.modelchip.demo .dot{background:var(--warn)}
+.modelchip span.m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn-settings{display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.btn-settings:hover{border-color:var(--green);color:var(--green2)}
+
+#chat{flex:1;overflow-y:auto;padding:18px 14px 10px;scroll-behavior:smooth}
+.chat-inner{max-width:840px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+
+.msg{display:flex;gap:10px;align-items:flex-start;animation:pop .18s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.msg.user{flex-direction:row-reverse}
+.avatar{width:32px;height:32px;border-radius:10px;flex:0 0 32px;display:grid;place-items:center;font-weight:800;font-size:13px}
+.msg.user .avatar{background:#2a3640;color:#cfe0ea}
+.msg.bot .avatar{background:linear-gradient(135deg,var(--green),#3c7a00);color:#06110a}
+.mcol{display:flex;flex-direction:column;min-width:0;max-width:88%}
+.msg.user .mcol{align-items:flex-end}
+.bubble{padding:11px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line);overflow-wrap:anywhere;min-width:0}
+.msg.user .bubble{background:#1b2a36;border-color:#2a3f50;border-top-right-radius:5px}
+.msg.bot .bubble{border-top-left-radius:5px}
+.bubble img.attach{max-width:220px;max-height:220px;border-radius:10px;display:block;margin:0 0 8px}
+.mtools{display:flex;gap:6px;margin-top:5px}
+.mtools button{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:3px 9px;font-size:11.5px}
+.mtools button:hover{color:var(--green2);border-color:var(--green)}
+
+.md{font-size:15px}
+.md>*:first-child{margin-top:0}
+.md>*:last-child{margin-bottom:0}
+.md p{margin:0 0 10px}
+.md h1,.md h2,.md h3,.md h4{margin:14px 0 6px;line-height:1.3}
+.md h1{font-size:21px}.md h2{font-size:18px}.md h3{font-size:16px}.md h4{font-size:15px}
+.md ul,.md ol{margin:4px 0 10px;padding-left:22px}
+.md li{margin:3px 0}
+.md pre{background:#0a0f13;border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow-x:auto;font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;margin:8px 0}
+.md code{font:13px ui-monospace,SFMono-Regular,Consolas,monospace;background:#0d1419;border:1px solid var(--line);border-radius:6px;padding:1px 5px}
+.md pre code{background:transparent;border:0;padding:0}
+.md blockquote{margin:8px 0;padding:6px 12px;border-left:3px solid var(--green);background:rgba(118,185,0,.07);border-radius:0 8px 8px 0;color:#c9d8e1}
+.md a{color:var(--green2)}
+.md hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+.reasoning{margin-bottom:8px;border-left:2px solid var(--green);background:rgba(118,185,0,.06);border-radius:0 8px 8px 0;padding:5px 10px;font-size:13px;color:var(--muted)}
+.reasoning summary{cursor:pointer;color:var(--green2);font-weight:600;outline:0}
+.reasoning-body{white-space:pre-wrap;margin-top:5px;max-height:260px;overflow-y:auto}
+.dots{display:inline-flex;gap:5px;padding:5px 2px}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--green);opacity:.35;animation:blink 1.1s infinite}
+.dots i:nth-child(2){animation-delay:.18s}.dots i:nth-child(3){animation-delay:.36s}
+@keyframes blink{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}
+.errbox{border:1px solid rgba(255,118,118,.45);background:rgba(255,118,118,.09);color:#ffc9c9;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:6px}
+.errbox b{color:#ff9a9a}
+
+/* ---------- Welcome ---------- */
+.welcome{max-width:760px;margin:0 auto;text-align:center;padding:34px 6px 10px}
+.hero-logo{width:68px;height:68px;border-radius:20px;margin:0 auto 16px;background:linear-gradient(135deg,var(--green),#3c7a00);display:grid;place-items:center;font-size:38px;font-weight:900;color:#06110a;box-shadow:0 12px 40px rgba(118,185,0,.30)}
+.welcome h2{font-size:24px;margin:0 0 8px;line-height:1.25}
+.welcome .sub{color:var(--muted);margin:0 auto 18px;max-width:520px;font-size:14px}
+.welcome .sub b{color:#cfe0ea}
+.demo-banner{max-width:560px;margin:0 auto 18px;background:rgba(255,200,87,.08);border:1px solid rgba(255,200,87,.38);border-radius:12px;padding:11px 14px;font-size:13.5px;color:#ffe1a8}
+.demo-banner b{color:var(--warn)}
+.demo-banner button{margin-top:8px;background:var(--green);color:#06110a;border:0;border-radius:9px;padding:8px 14px;font-weight:800;font-size:13px}
+.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:640px;margin:0 auto}
+.chip{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 13px;font-size:13.5px;color:#d5e2ea;line-height:1.4}
+.chip:hover{border-color:var(--green);background:var(--panel2);color:#fff}
+.foot-note{color:var(--muted);font-size:11.5px;margin:22px auto 0;max-width:520px}
+
+/* ---------- Composer ---------- */
+.composer{padding:6px 14px calc(14px + env(safe-area-inset-bottom));}
+.composer-wrap{max-width:840px;margin:0 auto}
+.attachments{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.attachments .thumb{position:relative;width:64px;height:64px;border-radius:10px;overflow:hidden;border:1px solid var(--line2)}
+.attachments .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.attachments .thumb button{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;border:0;background:rgba(0,0,0,.72);color:#fff;font-size:11px;line-height:1;padding:0}
+.composer-inner{background:var(--panel);border:1px solid var(--line2);border-radius:18px;padding:6px 8px 6px 6px;display:flex;gap:6px;align-items:flex-end;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.composer-inner:focus-within{border-color:var(--green)}
+#btnAttach{background:transparent;border:0;width:38px;height:38px;border-radius:10px;font-size:18px;color:var(--muted);flex:0 0 38px}
+#btnAttach:hover{color:var(--green2);background:var(--panel2)}
+#input{flex:1;background:transparent;border:0;outline:0;resize:none;max-height:170px;padding:9px 2px;line-height:1.45;min-height:20px}
+#input::placeholder{color:#6d8290}
+#btnSend{width:40px;height:40px;border-radius:12px;border:0;background:linear-gradient(135deg,var(--green),#5f9c00);color:#06110a;font-size:19px;font-weight:900;flex:0 0 40px;display:grid;place-items:center;transition:transform .1s}
+#btnSend:hover{filter:brightness(1.08)}
+#btnSend.stop{background:#c0392b;color:#fff;font-size:14px}
+.composer-hint{text-align:center;color:#62757f;font-size:11px;margin-top:7px}
+.composer-hint b{color:#8da2b0;font-weight:600}
+#scrim{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:25}
+
+/* ---------- Dialog ---------- */
+dialog#dlg{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 30px);border:1px solid var(--line2);background:var(--bg2);color:var(--txt);border-radius:18px;padding:0;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden}
+dialog#dlg::backdrop{background:rgba(0,0,0,.62);backdrop-filter:blur(3px)}
+dialog#dlg[open]{display:flex;flex-direction:column}
+.dlg-head{display:flex;align-items:center;gap:10px;padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+.dlg-head .logo{width:34px;height:34px;font-size:18px;border-radius:9px}
+.dlg-head h3{margin:0;font-size:16px}
+.dlg-head p{margin:1px 0 0;font-size:12px;color:var(--muted)}
+.dlg-head .x{margin-left:auto;background:transparent;border:1px solid var(--line);border-radius:9px;width:32px;height:32px;color:var(--muted)}
+.dlg-head .x:hover{color:#fff;border-color:var(--line2)}
+.dlg-body{padding:16px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:15px}
+.field label{display:block;font-size:12.5px;font-weight:700;color:#b9cbd6;margin-bottom:6px;letter-spacing:.01em}
+.field label a{float:right;font-weight:600;font-size:12px;color:var(--green2);text-decoration:none}
+.field label a:hover{text-decoration:underline}
+.field input[type=text],.field input[type=password],.field input[type=url],.field select,.field textarea{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;outline:0;font-size:14px}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--green)}
+.field textarea{resize:vertical;min-height:58px}
+.field .hint{font-size:11.5px;color:var(--muted);margin:6px 0 0;line-height:1.45}
+.providers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.prov{background:var(--bg);border:1px solid var(--line2);border-radius:11px;padding:9px 6px;text-align:center;font-size:12.5px;font-weight:600;color:#b9cbd6;line-height:1.25}
+.prov small{display:block;font-weight:400;font-size:10.5px;color:var(--muted);margin-top:2px}
+.prov.active{border-color:var(--green);background:rgba(118,185,0,.10);color:#fff;box-shadow:0 0 0 1px var(--green) inset}
+.keyrow{display:flex;gap:6px}
+.keyrow input{flex:1}
+.ghostbtn{background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:0 12px;color:#cfe0ea;font-size:13px;font-weight:600;white-space:nowrap}
+.ghostbtn:hover{border-color:var(--green);color:var(--green2)}
+#fTemp{width:100%;accent-color:var(--green)}
+.dlg-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:13px 18px;border-top:1px solid var(--line);background:var(--bg)}
+.primary{background:linear-gradient(135deg,var(--green),#5f9c00);color:#06110a;border:0;border-radius:10px;padding:10px 18px;font-weight:800;font-size:14px;margin-left:auto}
+.primary:hover{filter:brightness(1.08)}
+.testmsg{font-size:12px;line-height:1.35;flex:1;min-width:140px}
+.testmsg.ok{color:var(--green2)}.testmsg.ko{color:var(--danger)}.testmsg.run{color:var(--muted)}
+
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:#1e2a33;border:1px solid var(--line2);color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:all .25s;z-index:99;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media (max-width:900px){
+  #sidebar{position:fixed;left:0;top:0;bottom:0;transform:translateX(-104%);transition:transform .22s ease;box-shadow:20px 0 60px rgba(0,0,0,.5)}
+  body.drawer #sidebar{transform:none}
+  body.drawer #scrim{display:block}
+  #btnMenu{display:block}
+  .btn-settings span.lbl{display:none}
+  .mcol{max-width:92%}
+  .chips{grid-template-columns:1fr}
+  .welcome{padding-top:22px}
+  .welcome h2{font-size:21px}
+  .topbrand h1{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="logo">N</div>
+      <div><h1>NIMBA NEMOTRON</h1><span>Chat IA · NVIDIA Nemotron</span></div>
+    </div>
+    <button type="button" class="newchat" id="btnNew">＋ Nouvelle discussion</button>
+    <div class="conv-list" id="convList"></div>
+    <div class="side-foot"><b>Nimba Nemotron 1.0</b><br>Modèles ouverts NVIDIA · clé gratuite OpenRouter ou NVIDIA NIM. Discussions stockées uniquement dans ce navigateur.</div>
+  </aside>
+  <div id="scrim"></div>
+  <main>
+    <header class="topbar">
+      <button type="button" id="btnMenu" aria-label="Menu">☰</button>
+      <div class="topbrand">
+        <div class="logo">N</div>
+        <div style="min-width:0">
+          <h1>NIMBA NEMOTRON</h1>
+          <button type="button" class="modelchip" id="modelChip" title="Changer de modèle"><span class="dot"></span><span class="m" id="modelLabel">…</span></button>
+        </div>
+      </div>
+      <button type="button" class="btn-settings" id="btnSettings">⚙ <span class="lbl">Réglages</span></button>
+    </header>
+
+    <section id="chat" aria-live="polite"></section>
+
+    <footer class="composer">
+      <div class="composer-wrap">
+        <div class="attachments" id="attachments" hidden></div>
+        <div class="composer-inner">
+          <button type="button" id="btnAttach" title="Joindre une image">📎</button>
+          <textarea id="input" rows="1" placeholder="Écrivez votre message…" autocomplete="off"></textarea>
+          <button type="button" id="btnSend" title="Envoyer">↑</button>
+        </div>
+        <div class="composer-hint"><b>Entrée</b> pour envoyer · <b>Maj+Entrée</b> pour une nouvelle ligne</div>
+        <input type="file" id="fileImg" accept="image/*" multiple hidden>
+      </div>
+    </footer>
+  </main>
+</div>
+
+<dialog id="dlg">
+  <div class="dlg-head">
+    <div class="logo">N</div>
+    <div><h3>Réglages</h3><p>Clé API, modèle et comportement</p></div>
+    <button type="button" class="x" id="dlgClose" aria-label="Fermer">✕</button>
+  </div>
+  <div class="dlg-body">
+    <div class="field">
+      <label>Fournisseur</label>
+      <div class="providers" id="provBtns">
+        <button type="button" class="prov" data-p="openrouter">OpenRouter<small>gratuit · recommandé</small></button>
+        <button type="button" class="prov" data-p="nvidia">NVIDIA NIM<small>crédits offerts</small></button>
+        <button type="button" class="prov" data-p="custom">Personnalisé<small>autre API</small></button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="fKey">Clé API <a id="getKey" target="_blank" rel="noopener">Obtenir une clé gratuite →</a></label>
+      <div class="keyrow">
+        <input id="fKey" type="password" autocomplete="off" spellcheck="false" placeholder="Collez votre clé ici…">
+        <button type="button" class="ghostbtn" id="fEye" title="Afficher / masquer">👁</button>
+      </div>
+      <p class="hint" id="keyHint"></p>
+    </div>
+    <div class="field" id="modelField">
+      <label for="fModel">Modèle</label>
+      <select id="fModel"></select>
+      <p class="hint" id="modelHint"></p>
+    </div>
+    <div class="field" id="customFields" hidden>
+      <label for="fUrl">URL de l'API (compatible OpenAI)</label>
+      <input id="fUrl" type="url" placeholder="https://exemple.com/v1" autocomplete="off" spellcheck="false">
+      <label for="fCustomModel" style="margin-top:12px">Identifiant du modèle</label>
+      <input id="fCustomModel" type="text" placeholder="nvidia/nemotron-3-ultra-550b-a55b" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="fTemp">Température : <span id="tVal">0,7</span></label>
+      <input id="fTemp" type="range" min="0" max="1.5" step="0.1" value="0.7">
+      <p class="hint">0 = précis et stable · 1 = créatif.</p>
+    </div>
+    <div class="field">
+      <label for="fSys">Instructions personnalisées (facultatif)</label>
+      <textarea id="fSys" rows="2" placeholder="Ex. : Réponds toujours en français, sois bref."></textarea>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <button type="button" class="ghostbtn" id="btnTest" style="padding:10px 12px">Tester la connexion</button>
+    <span id="testMsg" class="testmsg"></span>
+    <button type="button" class="primary" id="btnSave">Enregistrer</button>
+  </div>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* ===================== Catalogue ===================== */
+var PROVIDERS = {
+  openrouter: {
+    label: "OpenRouter", base: "https://openrouter.ai/api/v1", keyUrl: "https://openrouter.ai/settings/keys",
+    keyHint: "Gratuite et sans carte bancaire : openrouter.ai → Keys → Create Key. Le palier gratuit autorise 20 requêtes/min et 50 requêtes/jour.",
+    keyPh: "sk-or-v1-…",
+    models: [
+      {id:"nvidia/nemotron-3-ultra-550b-a55b:free", name:"Nemotron 3 Ultra (free)", desc:"Le plus puissant · 550B de paramètres, 1M de contexte · gratuit", vision:false},
+      {id:"nvidia/nemotron-3.5-super-vl:free", name:"Nemotron 3.5 Super VL (free)", desc:"Lit les images et les vidéos · 1M de contexte · gratuit", vision:true},
+      {id:"nvidia/nemotron-3.5-lightning:free", name:"Nemotron 3.5 Lightning (free)", desc:"Le plus rapide · 1M de contexte · gratuit", vision:false},
+      {id:"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", name:"Nemotron 3 Nano Omni (free)", desc:"Omni + raisonnement · texte, image, audio, vidéo · 256K · gratuit", vision:true}
+    ]
+  },
+  nvidia: {
+    label: "NVIDIA NIM", base: "https://integrate.api.nvidia.com/v1", keyUrl: "https://build.nvidia.com/settings/api-keys",
+    keyHint: "Compte gratuit sur build.nvidia.com (vérification par SMS, sans carte). Cliquez sur Generate API Key. Environ 1 000 crédits offerts, ~40 requêtes/min.",
+    keyPh: "nvapi-…",
+    models: [
+      {id:"nvidia/nemotron-3-ultra-550b-a55b", name:"Nemotron 3 Ultra", desc:"550B de paramètres, 1M de contexte", vision:false},
+      {id:"nvidia/nemotron-3.5-super-vl-120b-a12b", name:"Nemotron 3.5 Super VL", desc:"Lit les images et les vidéos, 1M de contexte", vision:true},
+      {id:"nvidia/nemotron-3.5-lightning-30b-a3b", name:"Nemotron 3.5 Lightning", desc:"Rapide, 256K de contexte", vision:false},
+      {id:"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", name:"Nemotron 3 Nano Omni", desc:"Omni + raisonnement, 250K de contexte", vision:true}
+    ]
+  },
+  custom: {label:"Personnalisé", base:"", keyUrl:"", keyHint:"Toute API compatible OpenAI (URL …/v1 et identifiant du modèle).", keyPh:"Votre clé", models:[]}
+};
+
+var SUGGESTIONS = [
+  {label:"Explique-moi les réseaux de neurones comme à un débutant", prompt:"Explique-moi les réseaux de neurones comme à un débutant."},
+  {label:"Écris un e-mail professionnel pour demander un devis", prompt:"Écris un e-mail professionnel et courtois pour demander un devis à un fournisseur."},
+  {label:"Traduis en anglais : « Nous sommes prêts pour la réunion de demain. »", prompt:"Traduis en anglais : « Nous sommes prêts pour la réunion de demain. »"},
+  {label:"Rédige un plan en 5 points pour un projet", prompt:"Rédige un plan en 5 points pour lancer un projet."}
+];
+
+var STORE_S = "nimbaNemotron.settings.v1", STORE_C = "nimbaNemotron.convs.v1", STORE_I = "nimbaNemotron.current.v1";
+
+function defaultSettings(){ return {provider:"openrouter", apiKey:"", model:"nvidia/nemotron-3-ultra-550b-a55b:free", temp:0.7, system:"", customUrl:"", customModel:"", modelBy:{}}; }
+
+/* ===================== État ===================== */
+var state = {settings: defaultSettings()};
+var convs = [], currentId = null, busy = false, abortCtrl = null, pendingImages = [], live = null, draft = null, rafPending = false;
+
+var chatEl = document.getElementById("chat");
+var inputEl = document.getElementById("input");
+var btnSend = document.getElementById("btnSend");
+var toastEl = document.getElementById("toast");
+
+/* ===================== Utilitaires ===================== */
+function $(id){ return document.getElementById(id); }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function fmtTime(ts){ try{ return new Date(ts).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}); }catch(e){ return ""; } }
+
+var toastTimer = null;
+function toast(msg){
+  toastEl.textContent = msg; toastEl.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ toastEl.classList.remove("show"); }, 2600);
+}
+
+/* ===================== Stockage local ===================== */
+function loadState(){
+  try{ var s = JSON.parse(localStorage.getItem(STORE_S) || "null"); if(s && typeof s === "object"){ var d = defaultSettings(); for(var k in d){ if(!(k in s)) s[k] = d[k]; } state.settings = s; } }catch(e){}
+  try{ var c = JSON.parse(localStorage.getItem(STORE_C) || "[]"); if(Array.isArray(c)) convs = c; }catch(e){}
+  try{ currentId = localStorage.getItem(STORE_I) || null; }catch(e){}
+  if(currentId && !convs.some(function(c){return c.id===currentId;})) currentId = null;
+}
+function saveSettings(){ try{ localStorage.setItem(STORE_S, JSON.stringify(state.settings)); }catch(e){} }
+function saveConvs(){
+  try{ localStorage.setItem(STORE_C, JSON.stringify(convs)); localStorage.setItem(STORE_I, currentId || ""); }
+  catch(e){ toast("Stockage du navigateur plein : supprimez d'anciennes discussions ou images."); }
+}
+
+/* ===================== Markdown ===================== */
+function inlineFmt(src){
+  var s = esc(src);
+  s = s.replace(/`([^`\n]+)`/g, function(m,c){ return "<code>"+c+"</code>"; });
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+  s = s.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
+  s = s.replace(/~~([^~]+)~~/g, "<del>$1</del>");
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  return s;
+}
+function renderMarkdown(text){
+  if(!text) return "";
+  var lines = String(text).replace(/\r\n?/g,"\n").split("\n");
+  var out = "", para = [], listType = null, inCode = false, codeBuf = [], i, line, m;
+  function flushPara(){ if(para.length){ out += "<p>" + para.map(inlineFmt).join("<br>") + "</p>"; para = []; } }
+  function closeList(){ if(listType){ out += "</" + listType + ">"; listType = null; } }
+  function flushCode(){ out += "<pre><code>" + esc(codeBuf.join("\n")) + "</code></pre>"; codeBuf = []; }
+  for(i = 0; i < lines.length; i++){
+    line = lines[i];
+    if(/^```/.test(line)){
+      if(!inCode){ flushPara(); closeList(); inCode = true; codeBuf = []; }
+      else { flushCode(); inCode = false; }
+      continue;
+    }
+    if(inCode){ codeBuf.push(line); continue; }
+    if(/^\s*$/.test(line)){ flushPara(); closeList(); continue; }
+    m = line.match(/^(#{1,4})\s+(.*)$/);
+    if(m){ flushPara(); closeList(); var lvl = m[1].length; out += "<h"+lvl+">"+inlineFmt(m[2])+"</h"+lvl+">"; continue; }
+    if(/^\s*(---+|\*\*\*+)\s*$/.test(line)){ flushPara(); closeList(); out += "<hr>"; continue; }
+    m = line.match(/^\s*[-*•]\s+(.*)$/);
+    if(m){ flushPara(); if(listType !== "ul"){ closeList(); out += "<ul>"; listType = "ul"; } out += "<li>"+inlineFmt(m[1])+"</li>"; continue; }
+    m = line.match(/^\s*(\d+)[.)]\s+(.*)$/);
+    if(m){ flushPara(); if(listType !== "ol"){ closeList(); out += "<ol>"; listType = "ol"; } out += "<li>"+inlineFmt(m[2])+"</li>"; continue; }
+    m = line.match(/^\s*>\s?(.*)$/);
+    if(m){ flushPara(); closeList(); out += "<blockquote>"+inlineFmt(m[1])+"</blockquote>"; continue; }
+    closeList(); para.push(line);
+  }
+  flushPara(); closeList();
+  if(inCode) flushCode();
+  return out;
+}
+
+/* ===================== Rendu ===================== */
+function currentConv(){ if(!currentId) return null; for(var i=0;i<convs.length;i++){ if(convs[i].id === currentId) return convs[i]; } return null; }
+
+function modelInfo(){
+  var s = state.settings;
+  if(s.provider === "custom"){
+    var id = (s.customModel || "").trim() || "modèle personnalisé";
+    return {id:id, name:id, desc:"", vision:true};
+  }
+  var p = PROVIDERS[s.provider] || PROVIDERS.openrouter;
+  for(var i=0;i<p.models.length;i++){ if(p.models[i].id === s.model) return p.models[i]; }
+  return p.models[0];
+}
+function isDemo(){ return !String(state.settings.apiKey || "").trim(); }
+
+function renderHeader(){
+  var mi = modelInfo(), p = PROVIDERS[state.settings.provider] || PROVIDERS.openrouter;
+  var chip = $("modelChip");
+  $("modelLabel").textContent = mi.name + " · " + p.label + (isDemo() ? " · mode démo" : "");
+  chip.classList.toggle("demo", isDemo());
+}
+
+function renderSide(){
+  var list = $("convList"); list.innerHTML = "";
+  if(!convs.length){ var e = document.createElement("div"); e.className = "conv-empty"; e.textContent = "Aucune discussion pour le moment."; list.appendChild(e); return; }
+  convs.forEach(function(c){
+    var row = document.createElement("div"); row.className = "conv" + (c.id === currentId ? " active" : "");
+    var b = document.createElement("button"); b.type = "button"; b.className = "t"; b.style.cssText = "background:none;border:0;color:inherit;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0;flex:1;font:inherit";
+    b.textContent = c.title || "Discussion"; b.title = c.title || "";
+    b.addEventListener("click", function(){ currentId = c.id; saveConvs(); renderSide(); renderChat(); closeDrawer(); });
+    var x = document.createElement("button"); x.type = "button"; x.className = "x"; x.title = "Supprimer"; x.textContent = "✕";
+    x.addEventListener("click", function(ev){ ev.stopPropagation(); deleteConv(c.id); });
+    row.appendChild(b); row.appendChild(x); list.appendChild(row);
+  });
+}
+
+function deleteConv(id){
+  convs = convs.filter(function(c){ return c.id !== id; });
+  if(currentId === id) currentId = null;
+  saveConvs(); renderSide(); renderChat();
+  toast("Discussion supprimée");
+}
+
+function welcome(){
+  var hasKey = !isDemo();
+  var html = '<div class="welcome">'
+    + '<div class="hero-logo">N</div>'
+    + '<h2>Que puis-je faire pour vous&nbsp;?</h2>'
+    + '<p class="sub">Chat propulsé par les modèles ouverts <b>NVIDIA Nemotron</b>, avec une clé gratuite OpenRouter ou NVIDIA.</p>'
+    + (hasKey ? '' : '<div class="demo-banner"><b>Mode démo actif.</b> Aucune clé enregistrée : les réponses sont simulées. <button type="button" id="bannerCfg">Configurer ma clé gratuite</button></div>')
+    + '<div class="chips">' + SUGGESTIONS.map(function(s,i){ return '<button type="button" class="chip" data-i="'+i+'">'+esc(s.label)+'</button>'; }).join('') + '</div>'
+    + '<p class="foot-note">Vos discussions restent dans ce navigateur. La clé n\'est envoyée qu\'au fournisseur choisi.</p>'
+    + '</div>';
+  chatEl.innerHTML = html;
+  var cfg = $("bannerCfg"); if(cfg) cfg.addEventListener("click", openSettings);
+  var chips = chatEl.querySelectorAll(".chip");
+  for(var i=0;i<chips.length;i++){ chips[i].addEventListener("click", function(){ var s = SUGGESTIONS[Number(this.getAttribute("data-i"))]; inputEl.value = s.prompt; autosize(); send(); }); }
+}
+
+function copyText(txt){
+  if(navigator.clipboard && navigator.clipboard.writeText){ return navigator.clipboard.writeText(txt); }
+  try{ var ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); return Promise.resolve(); }catch(e){ return Promise.reject(e); }
+}
+
+function buildMessage(m){
+  var row = document.createElement("div"); row.className = "msg " + (m.role === "user" ? "user" : "bot");
+  var av = document.createElement("div"); av.className = "avatar"; av.textContent = m.role === "user" ? "Moi" : "N";
+  var col = document.createElement("div"); col.className = "mcol";
+  var bub = document.createElement("div"); bub.className = "bubble";
+
+  if(m.images && m.images.length){
+    m.images.forEach(function(u){ var im = document.createElement("img"); im.className = "attach"; im.src = u; im.alt = "image jointe"; bub.appendChild(im); });
+  }
+
+  if(m.role === "user"){
+    var mdU = document.createElement("div"); mdU.className = "md"; mdU.innerHTML = renderMarkdown(m.content || ""); bub.appendChild(mdU);
+  } else {
+    var det = document.createElement("details"); det.className = "reasoning";
+    if(!m.reasoning) det.hidden = true;
+    var sum = document.createElement("summary"); sum.textContent = "Réflexion de Nemotron";
+    var rb = document.createElement("div"); rb.className = "reasoning-body"; rb.textContent = m.reasoning || "";
+    det.appendChild(sum); det.appendChild(rb); bub.appendChild(det);
+
+    var md = document.createElement("div"); md.className = "md";
+    if(m.content) md.innerHTML = renderMarkdown(m.content);
+    bub.appendChild(md);
+
+    var dots = document.createElement("div"); dots.className = "dots"; dots.innerHTML = "<i></i><i></i><i></i>";
+    dots.style.display = (m.streaming && !m.content && !m.reasoning) ? "" : "none";
+    bub.appendChild(dots);
+
+    if(m.error){
+      var er = document.createElement("div"); er.className = "errbox"; er.innerHTML = "<b>Erreur.</b> " + esc(m.error); bub.appendChild(er);
+    }
+    if(m.aborted && !m.content && !m.error){ md.innerHTML = '<p style="color:#8da2b0"><em>Réponse interrompue.</em></p>'; }
+  }
+
+  col.appendChild(bub);
+
+  if(m.role === "assistant" && !m.streaming && m.content && !m.error){
+    var tools = document.createElement("div"); tools.className = "mtools";
+    var cp = document.createElement("button"); cp.type = "button"; cp.textContent = "Copier";
+    cp.addEventListener("click", function(){ copyText(m.content).then(function(){ cp.textContent = "Copié ✓"; setTimeout(function(){ cp.textContent = "Copier"; }, 1500); }, function(){ toast("Copie impossible"); }); });
+    tools.appendChild(cp); col.appendChild(tools);
+  }
+
+  row.appendChild(av); row.appendChild(col);
+  return row;
+}
+
+function renderChat(){
+  var c = currentConv();
+  if(!c || !c.messages.length){ welcome(); return; }
+  var inner = document.createElement("div"); inner.className = "chat-inner";
+  c.messages.forEach(function(m){ inner.appendChild(buildMessage(m)); });
+  chatEl.innerHTML = ""; chatEl.appendChild(inner);
+  scrollBottom(true);
+}
+
+function nearBottom(){ return chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 140; }
+function scrollBottom(force){ if(force || nearBottom()){ chatEl.scrollTop = chatEl.scrollHeight; } }
+
+/* ===================== Message en cours ===================== */
+function updateLive(){
+  if(!live || !live.msg || !live.row || !live.row.isConnected) return;
+  var m = live.msg, row = live.row;
+  var reas = row.querySelector(".reasoning"), rb = row.querySelector(".reasoning-body"), md = row.querySelector(".md"), dots = row.querySelector(".dots");
+  if(m.reasoning){ reas.hidden = false; rb.textContent = m.reasoning; }
+  if(m.content){ if(dots) dots.style.display = "none"; md.innerHTML = renderMarkdown(m.content); }
+  scrollBottom(false);
+}
+function scheduleLive(){ if(rafPending) return; rafPending = true; requestAnimationFrame(function(){ rafPending = false; updateLive(); }); }
+function attachLiveToLast(am){
+  var rows = chatEl.querySelectorAll(".msg.bot");
+  live = {msg: am, row: rows[rows.length - 1] || null};
+}
+
+/* ===================== Envoi ===================== */
+function autosize(){ inputEl.style.height = "auto"; inputEl.style.height = Math.min(inputEl.scrollHeight || 20, 170) + "px"; }
+
+function friendlyError(e){
+  if(!e) return "Erreur inconnue.";
+  if(e.status === 401) return "Clé API refusée (401). Vérifiez-la dans ⚙ Réglages.";
+  if(e.status === 402) return "Crédit insuffisant sur ce compte (402). Prenez la version « :free » du modèle ou rechargez le compte.";
+  if(e.status === 404) return "Modèle introuvable (404). Vérifiez l'identifiant du modèle dans ⚙ Réglages.";
+  if(e.status === 429) return "Limite de requêtes atteinte (429). Le palier gratuit d'OpenRouter autorise 20 requêtes/min et 50/jour : réessayez dans un instant.";
+  if(e.status === 400 || e.status === 422) return "Requête refusée (" + e.status + ") : " + (e.message || "vérifiez le modèle choisi.");
+  if(e.status) return "Erreur du fournisseur (" + e.status + ") : " + (e.message || "inconnue.");
+  if(e.name === "TypeError") return "Impossible de joindre le serveur. Vérifiez la connexion Internet. Avec NVIDIA NIM ou un fournisseur personnalisé, le navigateur peut bloquer l'appel (CORS) : essayez OpenRouter.";
+  if(e.name === "TimeoutError") return "Le serveur n'a pas répondu à temps. Réessayez.";
+  return e.message || String(e);
+}
+
+function buildApiMessages(conv){
+  var out = [], s = state.settings;
+  if(s.system && s.system.trim()) out.push({role:"system", content:s.system.trim()});
+  var hist = conv.messages.filter(function(m){ return m.role === "user" || (m.role === "assistant" && !m.error && m.content && m.content.trim()); });
+  if(hist.length > 24) hist = hist.slice(hist.length - 24);
+  hist.forEach(function(m){
+    if(m.role === "user"){
+      if(m.images && m.images.length){
+        var parts = [{type:"text", text:m.content || "Décris cette image."}];
+        m.images.forEach(function(u){ parts.push({type:"image_url", image_url:{url:u}}); });
+        out.push({role:"user", content:parts});
+      } else out.push({role:"user", content:m.content || ""});
+    } else out.push({role:"assistant", content:m.content});
+  });
+  return out;
+}
+
+function chunkText(c){
+  if(c === null || c === undefined) return "";
+  if(typeof c === "string") return c;
+  if(Array.isArray(c)) return c.map(function(p){ return (p && (p.text || p.content || "")) || ""; }).join("");
+  return "";
+}
+
+async function callModel(conv, am){
+  var s = state.settings, p = PROVIDERS[s.provider] || PROVIDERS.openrouter;
+  var base = (s.provider === "custom" ? (s.customUrl || "") : p.base).trim().replace(/\/+$/, "");
+  var model = (s.provider === "custom" ? (s.customModel || "") : s.model).trim();
+  if(!base) throw new Error("URL de l'API manquante dans ⚙ Réglages.");
+  if(!model) throw new Error("Identifiant du modèle manquant dans ⚙ Réglages.");
+
+  var headers = {"Content-Type":"application/json", "Authorization":"Bearer " + s.apiKey.trim()};
+  if(s.provider === "openrouter"){ headers["X-Title"] = "Nimba Nemotron"; }
+
+  abortCtrl = new AbortController();
+  var res = await fetch(base + "/chat/completions", {
+    method:"POST", headers:headers, signal:abortCtrl.signal,
+    body: JSON.stringify({model:model, messages:buildApiMessages(conv), stream:true, temperature:Number(s.temp)})
+  });
+
+  if(!res.ok){
+    var raw = ""; try{ raw = await res.text(); }catch(e){}
+    var msg = "";
+    try{ var j = JSON.parse(raw); msg = (j.error && (j.error.message || j.error.code)) || j.message || ""; }catch(e){ msg = raw.slice(0, 300); }
+    var err = new Error(msg || ("HTTP " + res.status)); err.status = res.status; throw err;
+  }
+
+  var ct = (res.headers.get("content-type") || "").toLowerCase();
+  if(ct.indexOf("event-stream") === -1 && res.body && ct.indexOf("json") !== -1){
+    // Réponse JSON non-streamée (certains fournisseurs)
+    var data = await res.json();
+    if(data.error) throw new Error(data.error.message || "Erreur du fournisseur.");
+    var ch = data.choices && data.choices[0];
+    if(ch && ch.message){ am.content += chunkText(ch.message.content); am.reasoning += chunkText(ch.message.reasoning || ch.message.reasoning_content); updateLive(); }
+    return;
+  }
+  if(!res.body) throw new Error("Réponse vide du fournisseur.");
+
+  var reader = res.body.getReader(), dec = new TextDecoder("utf-8"), buf = "";
+  while(true){
+    var r = await reader.read();
+    if(r.done) break;
+    buf += dec.decode(r.value, {stream:true});
+    var idx;
+    while((idx = buf.indexOf("\n")) >= 0){
+      var line = buf.slice(0, idx).trim(); buf = buf.slice(idx + 1);
+      if(!line || line.charAt(0) === ":") continue;
+      if(line.indexOf("data:") !== 0) continue;
+      var payload = line.slice(5).trim();
+      if(!payload || payload === "[DONE]") continue;
+      var evt;
+      try{ evt = JSON.parse(payload); }catch(e){ continue; }
+      if(evt.error){ var ee = new Error(evt.error.message || "Erreur pendant le flux."); ee.status = evt.error.code; throw ee; }
+      var choice = evt.choices && evt.choices[0];
+      if(!choice) continue;
+      var d = choice.delta || choice.message || {};
+      var rc = chunkText(d.reasoning || d.reasoning_content);
+      var cc = chunkText(d.content);
+      if(rc) am.reasoning += rc;
+      if(cc) am.content += cc;
+      if(rc || cc) scheduleLive();
+    }
+  }
+}
+
+function demoReply(prompt){
+  var q = String(prompt || "").slice(0, 220).replace(/\n+/g, " ");
+  return "**Mode démo — Nimba Nemotron**\n\n"
+    + "Aucune clé API n'est enregistrée : je simule ici la réponse de **Nemotron 3 Ultra**. Vos messages ne quittent pas cet appareil.\n\n"
+    + "Pour parler au vrai modèle :\n\n"
+    + "1. Ouvrez **⚙ Réglages** (en haut à droite).\n"
+    + "2. Débloquez une clé gratuite chez **OpenRouter** et collez-la.\n"
+    + "3. Choisissez votre modèle : Nemotron 3 Ultra, 3.5 Super VL, 3.5 Lightning ou 3 Nano Omni.\n\n"
+    + "> Vous avez écrit : « " + (q ? q + (String(prompt).length > 220 ? "…" : "") : "(message vide)") + " »\n\n"
+    + "Le vrai Nemotron répondrait ici, en streaming, avec sa réflexion affichée pour les modèles qui l'exposent.\n\n"
+    + "```\ncurl https://openrouter.ai/api/v1/chat/completions \\\n  -H \"Authorization: Bearer sk-or-v1-…\" \\\n  -d '{\"model\":\"nvidia/nemotron-3-ultra-550b-a55b:free\",\"messages\":[{\"role\":\"user\",\"content\":\"Bonjour\"}]}'\n```";
+}
+
+async function demoStream(prompt, am){
+  abortCtrl = new AbortController();
+  var txt = demoReply(prompt);
+  var chunks = txt.match(/[\s\S]{1,4}/g) || [];
+  for(var i=0;i<chunks.length;i++){
+    if(abortCtrl.signal.aborted) throw new DOMException("Aborted", "AbortError");
+    am.content += chunks[i];
+    scheduleLive();
+    await sleep(16);
+  }
+  updateLive();
+}
+
+async function send(){
+  if(busy) return;
+  var text = inputEl.value.trim();
+  if(!text && !pendingImages.length) return;
+
+  var conv = currentConv();
+  if(!conv){
+    conv = {id: uid(), title:"", messages:[], createdAt: Date.now()};
+    convs.unshift(conv); currentId = conv.id;
+  }
+  var imgs = pendingImages.slice();
+  conv.messages.push({role:"user", content:text, images:imgs, ts:Date.now()});
+  if(!conv.title) conv.title = (text || "Image").slice(0, 46) || "Image";
+  pendingImages = []; renderAttachments(); inputEl.value = ""; autosize();
+  saveConvs(); renderSide();
+
+  var am = {role:"assistant", content:"", reasoning:"", ts:Date.now(), streaming:true};
+  conv.messages.push(am);
+  renderChat();
+  attachLiveToLast(am);
+  busy = true; btnSend.classList.add("stop"); btnSend.textContent = "■"; btnSend.title = "Arrêter";
+
+  try{
+    if(isDemo()) await demoStream(text, am);
+    else await callModel(conv, am);
+    am.streaming = false;
+  }catch(e){
+    if(e && e.name === "AbortError"){ am.aborted = true; }
+    else { am.error = friendlyError(e); }
+    am.streaming = false;
+  }finally{
+    busy = false; abortCtrl = null; live = null;
+    btnSend.classList.remove("stop"); btnSend.textContent = "↑"; btnSend.title = "Envoyer";
+    saveConvs(); renderSide(); renderChat();
+  }
+}
+
+function stopStream(){ if(abortCtrl){ try{ abortCtrl.abort(); }catch(e){} } }
+
+/* ===================== Images ===================== */
+function modelVision(){ return !!modelInfo().vision; }
+
+function renderAttachments(){
+  var box = $("attachments");
+  if(!pendingImages.length){ box.hidden = true; box.innerHTML = ""; return; }
+  box.hidden = false; box.innerHTML = "";
+  pendingImages.forEach(function(u, i){
+    var d = document.createElement("div"); d.className = "thumb";
+    var im = document.createElement("img"); im.src = u; im.alt = "aperçu";
+    var b = document.createElement("button"); b.type = "button"; b.textContent = "✕"; b.title = "Retirer";
+    b.addEventListener("click", function(){ pendingImages.splice(i,1); renderAttachments(); });
+    d.appendChild(im); d.appendChild(b); box.appendChild(d);
+  });
+}
+
+function compressImage(file){
+  return new Promise(function(resolve, reject){
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function(){
+      try{
+        var max = 1280, w = img.naturalWidth, h = img.naturalHeight;
+        if(w >= h && w > max){ h = Math.round(h * max / w); w = max; } else if(h > w && h > max){ w = Math.round(w * max / h); h = max; }
+        var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+        cv.getContext("2d").drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        resolve(cv.toDataURL("image/jpeg", 0.85));
+      }catch(e){ URL.revokeObjectURL(url); reject(e); }
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error("Image illisible")); };
+    img.src = url;
+  });
+}
+
+async function addImageFiles(files){
+  if(!modelVision()){ toast("Ce modèle ne lit pas les images. Choisissez Nemotron 3.5 Super VL ou 3 Nano Omni dans ⚙ Réglages."); return; }
+  for(var i=0;i<files.length;i++){
+    if(pendingImages.length >= 4){ toast("4 images maximum par message."); break; }
+    var f = files[i];
+    if(!/^image\//.test(f.type)) continue;
+    if(f.size > 15 * 1024 * 1024){ toast("Image trop lourde (15 Mo max)."); continue; }
+    try{ var data = await compressImage(f); pendingImages.push(data); }catch(e){ toast("Impossible de lire cette image."); }
+  }
+  renderAttachments();
+}
+
+/* ===================== Réglages ===================== */
+function refreshAttachBtn(){ $("btnAttach").style.display = modelVision() ? "" : "none"; }
+
+function openSettings(){
+  var s = state.settings;
+  draft = {provider:s.provider, apiKey:s.apiKey, model:s.model, temp:Number(s.temp), system:s.system||"", customUrl:s.customUrl||"", customModel:s.customModel||"", modelBy: Object.assign({}, s.modelBy || {})};
+  if(!draft.modelBy[draft.provider]) draft.modelBy[draft.provider] = draft.model;
+  $("fKey").value = draft.apiKey; $("fSys").value = draft.system; $("fTemp").value = draft.temp; $("fUrl").value = draft.customUrl; $("fCustomModel").value = draft.customModel;
+  $("fKey").type = "password";
+  $("testMsg").textContent = ""; $("testMsg").className = "testmsg";
+  syncDraftUI();
+  if(typeof $("dlg").showModal === "function") $("dlg").showModal(); else $("dlg").setAttribute("open","");
+}
+function closeSettings(){ if($("dlg").open) $("dlg").close(); draft = null; }
+
+function syncDraftUI(){
+  var d = draft; var p = PROVIDERS[d.provider] || PROVIDERS.openrouter;
+  var btns = document.querySelectorAll(".prov");
+  for(var i=0;i<btns.length;i++){ btns[i].classList.toggle("active", btns[i].getAttribute("data-p") === d.provider); }
+  var isCustom = d.provider === "custom";
+  $("modelField").hidden = isCustom; $("customFields").hidden = !isCustom;
+  var gk = $("getKey"); if(p.keyUrl){ gk.href = p.keyUrl; gk.style.display = ""; } else gk.style.display = "none";
+  $("keyHint").textContent = p.keyHint || "";
+  $("fKey").placeholder = p.keyPh || "Collez votre clé ici…";
+
+  if(!isCustom){
+    var sel = $("fModel"); sel.innerHTML = "";
+    p.models.forEach(function(m){ var o = document.createElement("option"); o.value = m.id; o.textContent = m.name; sel.appendChild(o); });
+    var want = d.modelBy[d.provider] || p.models[0].id;
+    if(!p.models.some(function(m){ return m.id === want; })) want = p.models[0].id;
+    sel.value = want; d.model = want; d.modelBy[d.provider] = want;
+    updateModelHint();
+  } else { updateModelHint(); }
+  $("tVal").textContent = String(d.temp).replace(".", ",");
+  $("fTemp").value = d.temp;
+}
+
+function updateModelHint(){
+  var d = draft, p = PROVIDERS[d.provider] || PROVIDERS.openrouter;
+  if(d.provider === "custom"){ $("modelHint").textContent = ""; return; }
+  var mi = null; p.models.forEach(function(m){ if(m.id === d.model) mi = m; });
+  var t = mi ? mi.desc : "";
+  if(d.provider === "openrouter") t += (t ? " · " : "") + "Retirez « :free » à la fin de l'identifiant pour la version payante.";
+  $("modelHint").textContent = t;
+}
+
+function readDraftFields(){
+  draft.apiKey = $("fKey").value.trim();
+  draft.system = $("fSys").value;
+  draft.temp = Number($("fTemp").value);
+  draft.customUrl = $("fUrl").value.trim();
+  draft.customModel = $("fCustomModel").value.trim();
+}
+
+function saveDraft(){
+  readDraftFields();
+  state.settings.provider = draft.provider; state.settings.apiKey = draft.apiKey; state.settings.temp = draft.temp;
+  state.settings.system = draft.system; state.settings.customUrl = draft.customUrl; state.settings.customModel = draft.customModel;
+  state.settings.modelBy = draft.modelBy; state.settings.model = draft.model;
+  saveSettings(); renderHeader(); refreshAttachBtn();
+  var c = currentConv();
+  if(!c || !c.messages.length) renderChat(); else renderChat();
+  closeSettings();
+  toast(isDemo() ? "Réglages enregistrés — mode démo (sans clé)" : "Réglages enregistrés");
+}
+
+async function testConnection(){
+  readDraftFields();
+  var msgEl = $("testMsg");
+  var d = draft, p = PROVIDERS[d.provider] || PROVIDERS.openrouter;
+  var base = (d.provider === "custom" ? d.customUrl : p.base).trim().replace(/\/+$/, "");
+  var model = (d.provider === "custom" ? d.customModel : d.model).trim();
+  if(!d.apiKey){ msgEl.className = "testmsg ko"; msgEl.textContent = "Entrez d'abord une clé API."; return; }
+  if(!base || !model){ msgEl.className = "testmsg ko"; msgEl.textContent = "URL ou modèle manquant."; return; }
+  msgEl.className = "testmsg run"; msgEl.textContent = "Test en cours…";
+  var ctrl = new AbortController(); var timer = setTimeout(function(){ ctrl.abort(); }, 45000);
+  var t0 = performance.now();
+  try{
+    var headers = {"Content-Type":"application/json", "Authorization":"Bearer " + d.apiKey};
+    if(d.provider === "openrouter") headers["X-Title"] = "Nimba Nemotron";
+    var res = await fetch(base + "/chat/completions", {method:"POST", headers:headers, signal:ctrl.signal,
+      body: JSON.stringify({model:model, messages:[{role:"user", content:"Réponds uniquement par: OK"}], max_tokens:24, temperature:0, stream:false})});
+    var raw = await res.text();
+    if(!res.ok){
+      var m = ""; try{ var j = JSON.parse(raw); m = (j.error && (j.error.message || j.error.code)) || j.message || ""; }catch(e){ m = raw.slice(0,160); }
+      var err = new Error(m || ("HTTP " + res.status)); err.status = res.status; throw err;
+    }
+    var data = JSON.parse(raw);
+    var ch = data.choices && data.choices[0];
+    var rep = ch ? String((ch.message && (ch.message.content || ch.message.reasoning_content)) || "").trim().slice(0, 80) : "";
+    var secs = ((performance.now() - t0) / 1000).toFixed(1).replace(".", ",");
+    msgEl.className = "testmsg ok"; msgEl.textContent = "✓ Connexion réussie en " + secs + " s" + (rep ? " — réponse : « " + rep + " »" : ".");
+  }catch(e){
+    clearTimeout(timer);
+    var t = (e && e.name === "AbortError") ? "Le serveur n'a pas répondu en 45 s." : friendlyError(e);
+    msgEl.className = "testmsg ko"; msgEl.textContent = "✗ " + t;
+  }
+  clearTimeout(timer);
+}
+
+/* ===================== Navigation / événements ===================== */
+function openDrawer(){ document.body.classList.add("drawer"); }
+function closeDrawer(){ document.body.classList.remove("drawer"); }
+
+$("btnMenu").addEventListener("click", openDrawer);
+$("scrim").addEventListener("click", closeDrawer);
+$("btnSettings").addEventListener("click", openSettings);
+$("modelChip").addEventListener("click", openSettings);
+$("dlgClose").addEventListener("click", closeSettings);
+$("btnSave").addEventListener("click", saveDraft);
+$("btnTest").addEventListener("click", testConnection);
+$("fEye").addEventListener("click", function(){ var k = $("fKey"); k.type = (k.type === "password") ? "text" : "password"; });
+$("fTemp").addEventListener("input", function(){ draft.temp = Number(this.value); $("tVal").textContent = String(this.value).replace(".", ","); });
+$("fModel").addEventListener("change", function(){ draft.model = this.value; draft.modelBy[draft.provider] = this.value; updateModelHint(); });
+$("fSys").addEventListener("input", function(){ draft.system = this.value; });
+$("fUrl").addEventListener("input", function(){ draft.customUrl = this.value; });
+$("fCustomModel").addEventListener("input", function(){ draft.customModel = this.value; });
+
+(function(){
+  var btns = document.querySelectorAll(".prov");
+  for(var i=0;i<btns.length;i++){
+    btns[i].addEventListener("click", function(){
+      if(!draft) return;
+      readDraftFields();
+      draft.modelBy[draft.provider] = draft.model;
+      draft.provider = this.getAttribute("data-p");
+      syncDraftUI();
+      $("testMsg").textContent = ""; $("testMsg").className = "testmsg";
+    });
+  }
+})();
+
+$("btnNew").addEventListener("click", function(){
+  if(busy){ toast("Attendez la fin de la réponse ou arrêtez-la."); return; }
+  currentId = null; saveConvs(); renderSide(); renderChat(); closeDrawer(); inputEl.focus();
+});
+
+btnSend.addEventListener("click", function(){ if(busy) stopStream(); else send(); });
+inputEl.addEventListener("input", autosize);
+inputEl.addEventListener("keydown", function(e){
+  if(e.key === "Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); if(!busy) send(); }
+});
+$("btnAttach").addEventListener("click", function(){ $("fileImg").click(); });
+$("fileImg").addEventListener("change", function(){ var f = this.files; if(f && f.length) addImageFiles(f); this.value = ""; });
+document.addEventListener("paste", function(e){
+  var items = (e.clipboardData && e.clipboardData.items) || [];
+  var files = [];
+  for(var i=0;i<items.length;i++){ if(items[i].kind === "file" && /^image\//.test(items[i].type)){ var f = items[i].getAsFile(); if(f) files.push(f); } }
+  if(files.length){ addImageFiles(files); }
+});
+$("dlg").addEventListener("click", function(e){ if(e.target === this) closeSettings(); });
+
+/* ===================== Démarrage ===================== */
+loadState();
+renderHeader(); renderSide(); renderChat(); refreshAttachBtn();
+inputEl.focus();
+
+/* ===================== Banc d'essai interne (console) ===================== */
+window.__nimbaNemotronTest = {
+  parseSSE: function(sseText){
+    var out = {content:"", reasoning:"", events:0};
+    var lines = String(sseText).split("\n");
+    for(var i=0;i<lines.length;i++){
+      var line = lines[i].trim(); if(line.indexOf("data:") !== 0) continue;
+      var payload = line.slice(5).trim(); if(payload === "[DONE]") continue;
+      var evt; try{ evt = JSON.parse(payload); }catch(e){ continue; }
+      out.events++;
+      var ch = evt.choices && evt.choices[0]; if(!ch) continue;
+      var d = ch.delta || {}; out.content += chunkText(d.content); out.reasoning += chunkText(d.reasoning || d.reasoning_content);
+    }
+    return out;
+  },
+  renderMarkdown: renderMarkdown,
+  version: "1.0"
+};
+</script>
+</body>
+</html>
